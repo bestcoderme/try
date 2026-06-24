@@ -1,0 +1,1246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Level 4 Parts Analysis — Dashboard</title>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+  <!-- Chart.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+
+  <style>
+    /* ── TOKENS ──────────────────────────────────────────────────────────── */
+    :root {
+      --navy:      #1F4E79;
+      --blue:      #2E75B6;
+      --sky:       #9DC3E6;
+      --red:       #C00000;
+      --orange:    #E97132;
+      --green:     #375623;
+      --purple:    #7030A0;
+      --bg:        #F0F4F8;
+      --surface:   #FFFFFF;
+      --border:    #D9E2EC;
+      --text:      #1A2733;
+      --muted:     #6B7D8E;
+      --sidebar-w: 240px;
+      --header-h:  60px;
+    }
+
+    /* ── RESET ───────────────────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      overflow-x: hidden;
+    }
+
+    /* ── TOP BAR ─────────────────────────────────────────────────────────── */
+    #topbar {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+      height: var(--header-h);
+      background: var(--navy);
+      display: flex; align-items: center; gap: 14px;
+      padding: 0 20px;
+      box-shadow: 0 2px 8px rgba(0,0,0,.25);
+    }
+    #topbar .logo {
+      font-size: 18px; font-weight: 700; color: #fff;
+      letter-spacing: -.3px;
+    }
+    #topbar .logo span { color: var(--sky); }
+    #topbar .subtitle {
+      font-size: 11px; color: rgba(255,255,255,.55);
+      border-left: 1px solid rgba(255,255,255,.2);
+      padding-left: 14px; line-height: 1.4;
+    }
+    #topbar .spacer { flex: 1; }
+    #topbar .conn-badge {
+      font-size: 11px; font-weight: 500;
+      padding: 4px 10px; border-radius: 20px;
+      background: rgba(255,255,255,.12);
+      color: rgba(255,255,255,.8);
+      display: flex; align-items: center; gap: 6px;
+    }
+    #topbar .conn-badge .dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: #FFD700;
+    }
+    #topbar .conn-badge .dot.live { background: #4CAF50; }
+    #hamburger {
+      display: none; background: none; border: none; cursor: pointer;
+      color: #fff; font-size: 22px; line-height: 1;
+    }
+
+    /* ── SIDEBAR ─────────────────────────────────────────────────────────── */
+    #sidebar {
+      position: fixed; top: var(--header-h); left: 0; bottom: 0;
+      width: var(--sidebar-w);
+      background: var(--navy);
+      overflow-y: auto;
+      transition: transform .25s ease;
+      z-index: 90;
+    }
+    #sidebar::-webkit-scrollbar { width: 4px; }
+    #sidebar::-webkit-scrollbar-thumb { background: rgba(255,255,255,.2); border-radius: 2px; }
+
+    .sidebar-section {
+      padding: 14px 12px 6px;
+      font-size: 10px; font-weight: 600; letter-spacing: 1.2px;
+      text-transform: uppercase; color: rgba(255,255,255,.4);
+    }
+    .nav-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 16px;
+      cursor: pointer;
+      color: rgba(255,255,255,.72);
+      font-size: 13px; font-weight: 450;
+      border-left: 3px solid transparent;
+      transition: all .15s;
+      user-select: none;
+    }
+    .nav-item:hover { background: rgba(255,255,255,.07); color: #fff; }
+    .nav-item.active {
+      background: rgba(255,255,255,.12);
+      color: #fff; font-weight: 600;
+      border-left-color: var(--sky);
+    }
+    .nav-item .icon { width: 18px; text-align: center; font-size: 15px; }
+
+    /* ── FILTER PANEL ────────────────────────────────────────────────────── */
+    #filter-panel {
+      margin: 12px 10px;
+      background: rgba(255,255,255,.06);
+      border-radius: 8px;
+      padding: 12px;
+    }
+    #filter-panel label {
+      display: block; font-size: 10px; font-weight: 600;
+      color: rgba(255,255,255,.5); text-transform: uppercase;
+      letter-spacing: .8px; margin-bottom: 4px; margin-top: 10px;
+    }
+    #filter-panel label:first-child { margin-top: 0; }
+    #filter-panel select {
+      width: 100%; padding: 6px 8px;
+      background: rgba(255,255,255,.1);
+      border: 1px solid rgba(255,255,255,.15);
+      border-radius: 5px; color: #fff; font-size: 12px;
+      font-family: 'Inter', sans-serif;
+      cursor: pointer;
+    }
+    #filter-panel select option { background: #1F4E79; color: #fff; }
+    #apply-filter {
+      margin-top: 12px; width: 100%;
+      padding: 8px; border: none; border-radius: 5px;
+      background: var(--blue); color: #fff;
+      font-size: 12px; font-weight: 600;
+      cursor: pointer; transition: background .15s;
+    }
+    #apply-filter:hover { background: #3a85c8; }
+    #reset-filter {
+      margin-top: 6px; width: 100%;
+      padding: 6px; border: 1px solid rgba(255,255,255,.2);
+      border-radius: 5px; background: transparent;
+      color: rgba(255,255,255,.6); font-size: 11px;
+      cursor: pointer; transition: all .15s;
+    }
+    #reset-filter:hover { background: rgba(255,255,255,.08); color: #fff; }
+
+    /* ── MAIN CONTENT ─────────────────────────────────────────────────────── */
+    #main {
+      margin-left: var(--sidebar-w);
+      margin-top: var(--header-h);
+      padding: 24px;
+      min-height: calc(100vh - var(--header-h));
+    }
+
+    /* ── PAGE ─────────────────────────────────────────────────────────────── */
+    .page { display: none; }
+    .page.active { display: block; }
+
+    /* ── SECTION TITLE ────────────────────────────────────────────────────── */
+    .page-title {
+      font-size: 20px; font-weight: 700; margin-bottom: 4px;
+      color: var(--navy);
+    }
+    .page-meta {
+      font-size: 12px; color: var(--muted); margin-bottom: 20px;
+    }
+
+    /* ── KPI CARDS ────────────────────────────────────────────────────────── */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 14px; margin-bottom: 24px;
+    }
+    .kpi-card {
+      background: var(--surface);
+      border-radius: 10px;
+      padding: 16px 18px;
+      border-top: 4px solid var(--navy);
+      box-shadow: 0 1px 4px rgba(0,0,0,.06);
+    }
+    .kpi-card .kpi-label {
+      font-size: 11px; font-weight: 600; text-transform: uppercase;
+      letter-spacing: .6px; color: var(--muted); margin-bottom: 6px;
+    }
+    .kpi-card .kpi-value {
+      font-size: 28px; font-weight: 700;
+      color: var(--navy); line-height: 1;
+      font-variant-numeric: tabular-nums;
+    }
+    .kpi-card .kpi-sub {
+      font-size: 11px; color: var(--muted); margin-top: 4px;
+    }
+    .kpi-card.red   { border-top-color: var(--red); }
+    .kpi-card.red   .kpi-value { color: var(--red); }
+    .kpi-card.orange{ border-top-color: var(--orange); }
+    .kpi-card.orange.kpi-value { color: var(--orange); }
+    .kpi-card.green { border-top-color: var(--green); }
+    .kpi-card.green .kpi-value { color: var(--green); }
+    .kpi-card.purple{ border-top-color: var(--purple); }
+    .kpi-card.purple.kpi-value { color: var(--purple); }
+
+    /* ── CHART GRID ───────────────────────────────────────────────────────── */
+    .chart-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 18px; margin-bottom: 24px;
+    }
+    .chart-grid.three { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+    .chart-card {
+      background: var(--surface);
+      border-radius: 10px;
+      padding: 18px 20px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.06);
+    }
+    .chart-card.wide { grid-column: 1 / -1; }
+    .chart-title {
+      font-size: 13px; font-weight: 600; color: var(--navy);
+      margin-bottom: 4px;
+    }
+    .chart-sub {
+      font-size: 11px; color: var(--muted); margin-bottom: 14px;
+    }
+    .chart-wrap { position: relative; }
+    .chart-wrap canvas { max-height: 280px; }
+    .chart-wrap.tall canvas { max-height: 360px; }
+
+    /* ── DATA TABLE ───────────────────────────────────────────────────────── */
+    .table-card {
+      background: var(--surface);
+      border-radius: 10px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.06);
+      overflow: hidden;
+      margin-bottom: 24px;
+    }
+    .table-card-header {
+      padding: 14px 20px;
+      display: flex; align-items: center; justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+    }
+    .table-card-header .title {
+      font-size: 13px; font-weight: 600; color: var(--navy);
+    }
+    .table-search {
+      padding: 5px 10px; border: 1px solid var(--border);
+      border-radius: 5px; font-size: 12px; width: 180px;
+      font-family: 'Inter', sans-serif;
+    }
+    .data-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    .data-table th {
+      background: #F7FAFC; color: var(--muted);
+      font-size: 10.5px; font-weight: 600; text-transform: uppercase;
+      letter-spacing: .5px; padding: 10px 16px; text-align: left;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    .data-table td {
+      padding: 9px 16px; border-bottom: 1px solid #F0F4F8;
+      color: var(--text); vertical-align: middle;
+    }
+    .data-table tr:last-child td { border-bottom: none; }
+    .data-table tr:hover td { background: #F7FAFC; }
+    .badge {
+      display: inline-block; padding: 2px 8px;
+      border-radius: 20px; font-size: 10.5px; font-weight: 600;
+    }
+    .badge.md  { background: #FEE2E2; color: #991B1B; }
+    .badge.oow { background: #FFEDD5; color: #9A3412; }
+    .badge.ntf { background: #DCFCE7; color: #166534; }
+    .bar-inline {
+      display: flex; align-items: center; gap: 6px;
+    }
+    .bar-inline .bar-bg {
+      flex: 1; height: 6px; background: #E9EFF6;
+      border-radius: 3px; overflow: hidden;
+    }
+    .bar-inline .bar-fill {
+      height: 100%; border-radius: 3px; background: var(--blue);
+    }
+
+    /* ── CONNECT SCREEN ──────────────────────────────────────────────────── */
+    #connect-screen {
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      min-height: 70vh; gap: 16px; text-align: center;
+    }
+    #connect-screen h2 { font-size: 22px; color: var(--navy); }
+    #connect-screen p { color: var(--muted); max-width: 420px; font-size: 14px; }
+    .input-row {
+      display: flex; gap: 10px; width: 100%; max-width: 520px;
+    }
+    .input-row input {
+      flex: 1; padding: 10px 14px;
+      border: 2px solid var(--border); border-radius: 7px;
+      font-size: 13px; font-family: 'Inter', sans-serif;
+      transition: border-color .15s;
+    }
+    .input-row input:focus { outline: none; border-color: var(--blue); }
+    .btn-primary {
+      padding: 10px 20px; background: var(--navy); color: #fff;
+      border: none; border-radius: 7px;
+      font-size: 13px; font-weight: 600; cursor: pointer;
+      transition: background .15s; white-space: nowrap;
+    }
+    .btn-primary:hover { background: var(--blue); }
+    .help-text {
+      font-size: 11.5px; color: var(--muted); max-width: 480px; line-height: 1.6;
+    }
+    .help-text code {
+      background: #EEF2F7; padding: 1px 5px; border-radius: 3px;
+      font-family: 'JetBrains Mono', monospace; font-size: 10.5px;
+    }
+    #conn-status {
+      font-size: 12px; min-height: 18px;
+      color: var(--red); font-weight: 500;
+    }
+
+    /* ── LOADING ─────────────────────────────────────────────────────────── */
+    #loading-overlay {
+      display: none;
+      position: fixed; inset: 0; z-index: 200;
+      background: rgba(240,244,248,.85);
+      flex-direction: column; align-items: center; justify-content: center;
+      gap: 14px;
+    }
+    #loading-overlay.show { display: flex; }
+    .spinner {
+      width: 40px; height: 40px;
+      border: 3px solid var(--border);
+      border-top-color: var(--navy);
+      border-radius: 50%;
+      animation: spin .8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    #loading-overlay p { color: var(--navy); font-weight: 500; font-size: 14px; }
+
+    /* ── SHEET EMBED ─────────────────────────────────────────────────────── */
+    .embed-card {
+      background: var(--surface); border-radius: 10px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.06);
+      overflow: hidden; margin-bottom: 24px;
+    }
+    .embed-header {
+      padding: 12px 18px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .embed-header .title { font-size: 13px; font-weight: 600; color: var(--navy); }
+    .embed-header a {
+      font-size: 11px; color: var(--blue); text-decoration: none; font-weight: 500;
+    }
+    .embed-header a:hover { text-decoration: underline; }
+    .sheet-iframe {
+      width: 100%; height: 600px; border: none;
+      display: block;
+    }
+
+    /* ── RESPONSIVE ──────────────────────────────────────────────────────── */
+    @media (max-width: 768px) {
+      #hamburger { display: block; }
+      #sidebar { transform: translateX(-100%); }
+      #sidebar.open { transform: translateX(0); }
+      #main { margin-left: 0; }
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+      .chart-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── TOP BAR ─────────────────────────────────────────────────────────────── -->
+<header id="topbar">
+  <button id="hamburger" onclick="toggleSidebar()">☰</button>
+  <div class="logo">L4 <span>Parts</span></div>
+  <div class="subtitle">Level 4 Component Fault Analysis<br>Sidney Wafula · Supervisor: Brian Olago</div>
+  <div class="spacer"></div>
+  <div class="conn-badge" id="conn-badge">
+    <span class="dot" id="conn-dot"></span>
+    <span id="conn-label">Not connected</span>
+  </div>
+</header>
+
+<!-- ── SIDEBAR ─────────────────────────────────────────────────────────────── -->
+<nav id="sidebar">
+
+  <div class="sidebar-section">Navigation</div>
+  <div class="nav-item active" onclick="showPage('dashboard')">
+    <span class="icon">📊</span> Dashboard
+  </div>
+  <div class="nav-item" onclick="showPage('region')">
+    <span class="icon">🗺️</span> Region Summary
+  </div>
+  <div class="nav-item" onclick="showPage('faults')">
+    <span class="icon">⚡</span> Fault Analysis
+  </div>
+  <div class="nav-item" onclick="showPage('products')">
+    <span class="icon">📦</span> Product Distribution
+  </div>
+  <div class="nav-item" onclick="showPage('trends')">
+    <span class="icon">📈</span> Trends
+  </div>
+  <div class="nav-item" onclick="showPage('livesheet')">
+    <span class="icon">🔗</span> Live Google Sheet
+  </div>
+  <div class="nav-item" onclick="showPage('connect')">
+    <span class="icon">⚙️</span> Connection Setup
+  </div>
+
+  <div class="sidebar-section">Filters</div>
+  <div id="filter-panel">
+    <label>Region</label>
+    <select id="f-region">
+      <option value="">All Regions</option>
+      <option>Coast</option><option>Mountain</option><option>Nairobi</option>
+      <option>North Rift</option><option>Nyanza</option>
+      <option>South Rift</option><option>Western</option>
+    </select>
+
+    <label>Part Status</label>
+    <select id="f-status">
+      <option value="">All Statuses</option>
+      <option>MD</option><option>OOW</option><option>NTF</option>
+    </select>
+
+    <label>Part Type</label>
+    <select id="f-part">
+      <option value="">All Parts</option>
+      <option>Battery</option><option>PCBA</option><option>Screen</option>
+      <option>Solar Panel</option><option>Bulb</option><option>Tube</option>
+      <option>LED</option><option>Speaker</option><option>Switch</option>
+    </select>
+
+    <label>Year</label>
+    <select id="f-year">
+      <option value="">All Years</option>
+      <option>2023</option><option>2024</option><option>2025</option><option>2026</option>
+    </select>
+
+    <button id="apply-filter" onclick="applyFilters()">▶ Apply Filters</button>
+    <button id="reset-filter" onclick="resetFilters()">↺ Reset</button>
+  </div>
+
+  <div class="sidebar-section">Data</div>
+  <div class="nav-item" onclick="refreshData()">
+    <span class="icon">🔄</span> Refresh Data
+  </div>
+
+</nav>
+
+<!-- ── MAIN ────────────────────────────────────────────────────────────────── -->
+<main id="main">
+
+  <!-- LOADING -->
+  <div id="loading-overlay">
+    <div class="spinner"></div>
+    <p id="loading-msg">Loading data from Google Sheets…</p>
+  </div>
+
+  <!-- ─── PAGE: DASHBOARD ─────────────────────────────────────────────────── -->
+  <div id="page-dashboard" class="page active">
+    <div class="page-title">📊 Live Dashboard</div>
+    <div class="page-meta" id="dash-meta">Connect your Google Sheet to load live data.</div>
+
+    <div class="kpi-grid">
+      <div class="kpi-card"><div class="kpi-label">Total Cases</div><div class="kpi-value" id="kpi-total">—</div><div class="kpi-sub">All time</div></div>
+      <div class="kpi-card red"><div class="kpi-label">MD (Mfr Defect)</div><div class="kpi-value" id="kpi-md">—</div><div class="kpi-sub" id="kpi-md-pct">—</div></div>
+      <div class="kpi-card orange"><div class="kpi-label">OOW</div><div class="kpi-value" id="kpi-oow">—</div><div class="kpi-sub" id="kpi-oow-pct">—</div></div>
+      <div class="kpi-card green"><div class="kpi-label">NTF</div><div class="kpi-value" id="kpi-ntf">—</div><div class="kpi-sub" id="kpi-ntf-pct">—</div></div>
+      <div class="kpi-card purple"><div class="kpi-label">Active Regions</div><div class="kpi-value" id="kpi-regions">—</div><div class="kpi-sub">of 7</div></div>
+      <div class="kpi-card"><div class="kpi-label">Products Tracked</div><div class="kpi-value" id="kpi-products">—</div><div class="kpi-sub">unique models</div></div>
+    </div>
+
+    <div class="chart-grid">
+      <div class="chart-card">
+        <div class="chart-title">Status Breakdown</div>
+        <div class="chart-sub">MD / OOW / NTF split across all cases</div>
+        <div class="chart-wrap"><canvas id="chart-status-pie"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Cases by Region</div>
+        <div class="chart-sub">Total fault records per region</div>
+        <div class="chart-wrap"><canvas id="chart-region-bar"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Top Parts Affected</div>
+        <div class="chart-sub">Volume by component type</div>
+        <div class="chart-wrap"><canvas id="chart-parts-bar"></canvas></div>
+      </div>
+    </div>
+
+    <div class="chart-grid">
+      <div class="chart-card wide">
+        <div class="chart-title">Monthly Case Volume</div>
+        <div class="chart-sub">Trend of fault records submitted per month</div>
+        <div class="chart-wrap tall"><canvas id="chart-trend-line"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── PAGE: REGION SUMMARY ─────────────────────────────────────────────── -->
+  <div id="page-region" class="page">
+    <div class="page-title">🗺️ Region Summary</div>
+    <div class="page-meta">MD / OOW / NTF breakdown by region</div>
+
+    <div class="chart-grid three">
+      <div class="chart-card">
+        <div class="chart-title">Status Breakdown by Region (Stacked)</div>
+        <div class="chart-sub">Absolute case count — MD in red, OOW orange, NTF green</div>
+        <div class="chart-wrap tall"><canvas id="chart-region-stacked"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">% Share per Region (100% Stacked)</div>
+        <div class="chart-sub">Proportional status breakdown</div>
+        <div class="chart-wrap tall"><canvas id="chart-region-pct"></canvas></div>
+      </div>
+    </div>
+
+    <div class="table-card">
+      <div class="table-card-header">
+        <div class="title">Region Summary Table</div>
+        <input class="table-search" type="text" placeholder="Filter regions…" oninput="filterTable('tbl-region', this.value)" />
+      </div>
+      <div style="overflow-x:auto">
+        <table class="data-table" id="tbl-region">
+          <thead>
+            <tr>
+              <th>Region</th><th>MD</th><th>OOW</th><th>NTF</th><th>Total</th><th>MD Rate</th><th>% Share</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-region"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── PAGE: FAULT ANALYSIS ─────────────────────────────────────────────── -->
+  <div id="page-faults" class="page">
+    <div class="page-title">⚡ Fault Analysis</div>
+    <div class="page-meta">Top fault categories across all regions</div>
+
+    <div class="chart-grid">
+      <div class="chart-card wide">
+        <div class="chart-title">Top 10 Fault Categories</div>
+        <div class="chart-sub">Ranked by total case volume (all regions combined)</div>
+        <div class="chart-wrap tall"><canvas id="chart-faults-bar"></canvas></div>
+      </div>
+    </div>
+
+    <div class="chart-grid three">
+      <div class="chart-card">
+        <div class="chart-title">Fault Mix — MD vs OOW vs NTF</div>
+        <div class="chart-sub">By top fault categories</div>
+        <div class="chart-wrap tall"><canvas id="chart-fault-status"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">MD Rate by Fault Category</div>
+        <div class="chart-sub">% of cases classified as Manufacturer Defect</div>
+        <div class="chart-wrap tall"><canvas id="chart-fault-mdrate"></canvas></div>
+      </div>
+    </div>
+
+    <div class="table-card">
+      <div class="table-card-header">
+        <div class="title">Fault Analysis Table</div>
+        <input class="table-search" type="text" placeholder="Search faults…" oninput="filterTable('tbl-faults', this.value)" />
+      </div>
+      <div style="overflow-x:auto">
+        <table class="data-table" id="tbl-faults">
+          <thead>
+            <tr><th>Rank</th><th>Fault Category</th><th>Count</th><th>MD</th><th>OOW</th><th>NTF</th><th>MD Rate</th><th>Volume</th></tr>
+          </thead>
+          <tbody id="tbody-faults"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── PAGE: PRODUCTS ────────────────────────────────────────────────────── -->
+  <div id="page-products" class="page">
+    <div class="page-title">📦 Product Distribution</div>
+    <div class="page-meta">Cases and fault rates by product model</div>
+
+    <div class="chart-grid">
+      <div class="chart-card">
+        <div class="chart-title">Top 15 Products by Case Volume</div>
+        <div class="chart-sub">Includes all fault records for each model</div>
+        <div class="chart-wrap tall"><canvas id="chart-product-bar"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Product MD Rate (%)</div>
+        <div class="chart-sub">Top products ranked by Manufacturer Defect rate</div>
+        <div class="chart-wrap tall"><canvas id="chart-product-mdrate"></canvas></div>
+      </div>
+    </div>
+
+    <div class="table-card">
+      <div class="table-card-header">
+        <div class="title">Product Summary Table</div>
+        <input class="table-search" type="text" placeholder="Search products…" oninput="filterTable('tbl-products', this.value)" />
+      </div>
+      <div style="overflow-x:auto">
+        <table class="data-table" id="tbl-products">
+          <thead>
+            <tr><th>Rank</th><th>Product</th><th>Total Cases</th><th>MD</th><th>OOW</th><th>NTF</th><th>MD Rate</th><th>Top Fault</th></tr>
+          </thead>
+          <tbody id="tbody-products"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── PAGE: TRENDS ──────────────────────────────────────────────────────── -->
+  <div id="page-trends" class="page">
+    <div class="page-title">📈 Trends</div>
+    <div class="page-meta">Month-over-month case volume and status patterns</div>
+
+    <div class="chart-grid">
+      <div class="chart-card wide">
+        <div class="chart-title">Monthly Case Volume — All Statuses</div>
+        <div class="chart-sub">MD, OOW and NTF stacked by month</div>
+        <div class="chart-wrap tall"><canvas id="chart-trend-stacked"></canvas></div>
+      </div>
+    </div>
+    <div class="chart-grid">
+      <div class="chart-card">
+        <div class="chart-title">Monthly MD Cases</div>
+        <div class="chart-sub">Manufacturer Defect cases over time</div>
+        <div class="chart-wrap"><canvas id="chart-trend-md"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Monthly MD Rate (%)</div>
+        <div class="chart-sub">Percentage of each month's cases classified MD</div>
+        <div class="chart-wrap"><canvas id="chart-trend-mdpct"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── PAGE: LIVE SHEET ──────────────────────────────────────────────────── -->
+  <div id="page-livesheet" class="page">
+    <div class="page-title">🔗 Live Google Sheet</div>
+    <div class="page-meta">Embedded view of the source spreadsheet (read-only)</div>
+    <div class="embed-card" id="sheet-embed-card">
+      <div class="embed-header">
+        <div class="title">Analysys Data — Level 4 Parts Analysis</div>
+        <a id="sheet-open-link" href="#" target="_blank">Open in Google Sheets ↗</a>
+      </div>
+      <div id="embed-placeholder" style="padding:40px;text-align:center;color:var(--muted)">
+        <p style="font-size:14px">No Google Sheet connected yet.</p>
+        <p style="font-size:12px;margin-top:6px">Go to <strong>Connection Setup</strong> to enter your Spreadsheet ID.</p>
+      </div>
+      <iframe class="sheet-iframe" id="sheet-iframe" style="display:none"></iframe>
+    </div>
+  </div>
+
+  <!-- ─── PAGE: CONNECT ─────────────────────────────────────────────────────── -->
+  <div id="page-connect" class="page">
+    <div class="page-title">⚙️ Connection Setup</div>
+    <div class="page-meta">Link this dashboard to your Google Sheet via Apps Script Web App</div>
+
+    <div style="max-width:600px">
+      <div class="table-card" style="padding:28px 28px 24px">
+
+        <h3 style="color:var(--navy);margin-bottom:16px;font-size:16px">📋 Setup Instructions</h3>
+
+        <ol style="color:var(--text);font-size:13px;line-height:2;padding-left:18px">
+          <li>Open your Google Sheet → <strong>Extensions → Apps Script</strong></li>
+          <li>Create a new file called <code style="background:#EEF2F7;padding:1px 5px;border-radius:3px;font-family:monospace">WebApp.gs</code></li>
+          <li>Paste the code from <strong><code>webapp.gs</code></strong> (see file below)</li>
+          <li>Click <strong>Deploy → New Deployment → Web App</strong></li>
+          <li>Set <em>"Execute as"</em> → <strong>Me</strong>, <em>"Who has access"</em> → <strong>Anyone</strong></li>
+          <li>Copy the <strong>Web App URL</strong> and paste it below</li>
+        </ol>
+
+        <div style="margin-top:20px">
+          <label style="display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:.5px">Apps Script Web App URL</label>
+          <div class="input-row">
+            <input type="url" id="webapp-url" placeholder="https://script.google.com/macros/s/…/exec" />
+            <button class="btn-primary" onclick="connectWebApp()">Connect</button>
+          </div>
+        </div>
+
+        <div style="margin-top:12px">
+          <label style="display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:.5px">OR — Spreadsheet ID (for embed only)</label>
+          <div class="input-row">
+            <input type="text" id="sheet-id" placeholder="1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgVE2upms" />
+            <button class="btn-primary" onclick="connectSheetId()">Embed</button>
+          </div>
+        </div>
+
+        <p id="conn-status" style="margin-top:12px;font-size:12px;min-height:18px;color:var(--red);font-weight:500"></p>
+
+        <div style="margin-top:20px;padding:14px;background:#F0F4F8;border-radius:7px;font-size:12px;color:var(--muted);line-height:1.7">
+          <strong style="color:var(--navy)">🔒 Privacy note:</strong> Your URL / Sheet ID is stored only in this browser's
+          <code>localStorage</code>. No credentials are sent anywhere else.
+          The Web App URL must return JSON — see <code>webapp.gs</code>.
+        </div>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+/* ═══════════════════════════════════════════════════════════════════════════
+   STATE
+═══════════════════════════════════════════════════════════════════════════ */
+let RAW     = [];   // all rows from Google Sheet
+let FILTERED = []; // after filters applied
+let CHARTS   = {}; // Chart.js instances
+
+const VALID_REGIONS = ["Coast","Mountain","Nairobi","North Rift","Nyanza","South Rift","Western"];
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   INIT
+═══════════════════════════════════════════════════════════════════════════ */
+(function init() {
+  // Restore saved connection
+  const url = ls('webAppUrl');
+  const sid = ls('sheetId');
+  if (url) { document.getElementById('webapp-url').value = url; loadFromWebApp(url); }
+  else if (sid) { document.getElementById('sheet-id').value = sid; embedSheet(sid); }
+})();
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   NAVIGATION
+═══════════════════════════════════════════════════════════════════════════ */
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + id).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n => {
+    if (n.textContent.toLowerCase().includes(id === 'livesheet' ? 'live' : id)) n.classList.add('active');
+  });
+  if (document.getElementById('sidebar').classList.contains('open')) toggleSidebar();
+}
+
+function toggleSidebar() {
+  document.getElementById('sidebar').classList.toggle('open');
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   CONNECTION
+═══════════════════════════════════════════════════════════════════════════ */
+function connectWebApp() {
+  const url = document.getElementById('webapp-url').value.trim();
+  if (!url.startsWith('https://script.google.com')) {
+    setStatus('Please enter a valid Apps Script Web App URL.'); return;
+  }
+  lsSet('webAppUrl', url); lsDel('sheetId');
+  loadFromWebApp(url);
+}
+
+function connectSheetId() {
+  const sid = document.getElementById('sheet-id').value.trim();
+  if (!sid) { setStatus('Please enter a Spreadsheet ID.'); return; }
+  lsSet('sheetId', sid); lsDel('webAppUrl');
+  embedSheet(sid);
+  setStatus('Sheet embedded. Note: chart data requires the Web App URL for live analytics.', 'green');
+}
+
+function embedSheet(sid) {
+  const url = `https://docs.google.com/spreadsheets/d/${sid}/htmlview?rm=minimal`;
+  const iframe = document.getElementById('sheet-iframe');
+  iframe.src = url;
+  iframe.style.display = 'block';
+  document.getElementById('embed-placeholder').style.display = 'none';
+  document.getElementById('sheet-open-link').href = `https://docs.google.com/spreadsheets/d/${sid}`;
+  setConnBadge(true, 'Sheet embedded');
+}
+
+async function loadFromWebApp(url) {
+  showLoading('Fetching data from Google Sheets…');
+  try {
+    const res  = await fetch(url + '?action=getData');
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const json = await res.json();
+    if (json.error) throw new Error(json.error);
+
+    RAW = json.rows || [];
+    FILTERED = [...RAW];
+    setConnBadge(true, `Live · ${RAW.length.toLocaleString()} rows`);
+    setStatus('Connected! ' + RAW.length.toLocaleString() + ' rows loaded.', 'green');
+    buildAll();
+  } catch(e) {
+    setConnBadge(false);
+    setStatus('Error: ' + e.message + '. See setup instructions.');
+    // Try demo mode with built-in sample data
+    useDemoData();
+  } finally {
+    hideLoading();
+  }
+}
+
+function refreshData() {
+  const url = ls('webAppUrl');
+  if (url) { loadFromWebApp(url); return; }
+  useDemoData();
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   DEMO DATA (when no Google Sheet is connected)
+   Based on the actual stats from the uploaded file
+═══════════════════════════════════════════════════════════════════════════ */
+function useDemoData() {
+  // Pre-aggregated from the real Excel file (30,154 rows)
+  // Injected as representative sample for demo purposes
+  RAW = generateDemoRows();
+  FILTERED = [...RAW];
+  setConnBadge(false, 'Demo data (30k rows)');
+  buildAll();
+  hideLoading();
+}
+
+function generateDemoRows() {
+  const regions  = [["North Rift",6597],["Nairobi",5078],["Coast",4205],["Mountain",3821],["Western",3750],["South Rift",3560],["Nyanza",2035]];
+  const statuses = [["MD",25779],["OOW",2238],["NTF",1137]];
+  const faults   = [["Blown Component",4474],["Not Powering ON",2917],["Failed Runtime",2522],["Cell Imbalance",1833],["Battery cells voltage imbalance",1744],["Faulty Component",1676],["Not Charging",1463],["Poor Reception",1058],["Abnormal Index",964],["Burnt PCBA",720],["Water Seepage",610],["Not Accepting Tokens",540],["Display ERR",480],["Swollen Battery",390],["Lines on Screen",360]];
+  const parts    = [["PCBA",17565],["Battery",9886],["Screen",792],["Solar Panel",402],["Bulb",387],["Tube",98],["LED",11],["Speaker",8]];
+  const products = [["X850 Plus",7603],["D100",4992],["X850",3890],["X1000 Pro",3150],["T500R",2787],["X2000 Pro",1364],["X2000",804],["X1000 Neo",669],["D150",622],["X1000",590],["D200",540],["D10",480],["X740",380],["X2000 Neo",320],["T100R",170]];
+
+  // Build synthetic rows good enough for every aggregation
+  const rows = [];
+  const startMs = new Date('2023-12-01').getTime();
+  const endMs   = new Date('2026-06-01').getTime();
+
+  const weighted = (arr) => {
+    const total = arr.reduce((s,a)=>s+a[1],0);
+    const r = Math.random()*total;
+    let acc=0;
+    for(const [v,w] of arr){ acc+=w; if(r<acc) return v; }
+    return arr[arr.length-1][0];
+  };
+
+  for(let i=0; i<29154; i++){
+    const ts = new Date(startMs + Math.random()*(endMs-startMs));
+    rows.push({
+      Timestamp: ts.toISOString(),
+      Region:    weighted(regions),
+      Status:    weighted(statuses),
+      Fault:     weighted(faults),
+      Part:      weighted(parts),
+      Product:   weighted(products),
+      Year:      ts.getFullYear(),
+      Month:     ts.getMonth()+1,
+    });
+  }
+  return rows;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   FILTERS
+═══════════════════════════════════════════════════════════════════════════ */
+function applyFilters() {
+  const region = document.getElementById('f-region').value;
+  const status = document.getElementById('f-status').value;
+  const part   = document.getElementById('f-part').value;
+  const year   = document.getElementById('f-year').value;
+
+  FILTERED = RAW.filter(r => {
+    if (region && normaliseRegion(r.Region) !== region) return false;
+    if (status && r.Status !== status)   return false;
+    if (part   && r.Part   !== part)     return false;
+    if (year   && String(r.Year || (r.Timestamp ? new Date(r.Timestamp).getFullYear() : '')) !== year) return false;
+    return true;
+  });
+  buildAll();
+  document.getElementById('dash-meta').textContent =
+    `Showing ${FILTERED.length.toLocaleString()} of ${RAW.length.toLocaleString()} records · Filters active`;
+}
+
+function resetFilters() {
+  ['f-region','f-status','f-part','f-year'].forEach(id => document.getElementById(id).value = '');
+  FILTERED = [...RAW];
+  buildAll();
+  document.getElementById('dash-meta').textContent = `${RAW.length.toLocaleString()} total records`;
+}
+
+function normaliseRegion(r) {
+  if (!r) return '';
+  const map = { northrift:'North Rift', southrift:'South Rift' };
+  const key = r.toString().trim().toLowerCase().replace(/\s+/g,'');
+  return map[key] || r.toString().trim();
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   AGGREGATION HELPERS
+═══════════════════════════════════════════════════════════════════════════ */
+function countBy(field, src) {
+  const c = {};
+  (src||FILTERED).forEach(r => {
+    const v = field === 'Region' ? normaliseRegion(r[field]) : (r[field]||'').toString().trim();
+    if (!v) return;
+    c[v] = (c[v]||0)+1;
+  });
+  return c;
+}
+
+function topN(obj, n) {
+  return Object.entries(obj).sort((a,b)=>b[1]-a[1]).slice(0,n);
+}
+
+function aggregateStatus(src) {
+  let MD=0, OOW=0, NTF=0;
+  (src||FILTERED).forEach(r => {
+    const s = (r.Status||r['Part Status(L4)']||'').toString().trim().toUpperCase();
+    if (s==='MD') MD++;
+    else if (s==='OOW') OOW++;
+    else if (s==='NTF') NTF++;
+  });
+  return { MD, OOW, NTF, Total: MD+OOW+NTF };
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   BUILD ALL VIEWS
+═══════════════════════════════════════════════════════════════════════════ */
+function buildAll() {
+  buildDashboard();
+  buildRegion();
+  buildFaults();
+  buildProducts();
+  buildTrends();
+}
+
+/* ─── DASHBOARD ──────────────────────────────────────────────────────────── */
+function buildDashboard() {
+  const { MD, OOW, NTF, Total } = aggregateStatus();
+  const pct = v => Total > 0 ? (v/Total*100).toFixed(1)+'%' : '—';
+  const regions  = new Set(FILTERED.map(r => normaliseRegion(r.Region)).filter(Boolean));
+  const products = new Set(FILTERED.map(r => (r.Product||'').trim()).filter(Boolean));
+
+  setText('kpi-total',    Total.toLocaleString());
+  setText('kpi-md',       MD.toLocaleString());
+  setText('kpi-md-pct',   pct(MD) + ' of total');
+  setText('kpi-oow',      OOW.toLocaleString());
+  setText('kpi-oow-pct',  pct(OOW) + ' of total');
+  setText('kpi-ntf',      NTF.toLocaleString());
+  setText('kpi-ntf-pct',  pct(NTF) + ' of total');
+  setText('kpi-regions',  regions.size);
+  setText('kpi-products', products.size);
+  setText('dash-meta',    `${Total.toLocaleString()} records · Last refreshed: ${new Date().toLocaleTimeString()}`);
+
+  // Status Pie
+  makeChart('chart-status-pie','doughnut',{
+    labels:['MD (Manufacturer Defect)','OOW (Out of Warranty)','NTF (No Trouble Found)'],
+    datasets:[{ data:[MD,OOW,NTF], backgroundColor:['#C00000','#E97132','#375623'], borderWidth:2, borderColor:'#fff' }]
+  },{ plugins:{ legend:{ position:'bottom', labels:{ boxWidth:12, font:{size:11} } } }, cutout:'55%' });
+
+  // Region Bar
+  const regionCounts = topN(countBy('Region'),7);
+  makeChart('chart-region-bar','bar',{
+    labels: regionCounts.map(([r])=>r),
+    datasets:[{ data: regionCounts.map(([,c])=>c), backgroundColor:'#2E75B6', borderRadius:5 }]
+  },{ indexAxis:'y', plugins:{legend:{display:false}}, scales:{x:{grid:{display:false}},y:{grid:{display:false}}} });
+
+  // Parts Bar
+  const partCounts = topN(countBy('Part'),8);
+  makeChart('chart-parts-bar','bar',{
+    labels: partCounts.map(([p])=>p),
+    datasets:[{ data: partCounts.map(([,c])=>c), backgroundColor:'#7030A0', borderRadius:5 }]
+  },{ indexAxis:'y', plugins:{legend:{display:false}}, scales:{x:{grid:{display:false}},y:{grid:{display:false}}} });
+
+  // Monthly Trend Line
+  const monthly = getMonthlyTrend();
+  const labels  = monthly.map(m => m.label);
+  makeChart('chart-trend-line','line',{
+    labels,
+    datasets:[{ label:'Cases', data: monthly.map(m=>m.total), borderColor:'#1F4E79', backgroundColor:'rgba(31,78,121,.1)', fill:true, tension:.35, pointRadius:2 }]
+  },{ plugins:{legend:{display:false}}, scales:{x:{grid:{display:false}, ticks:{maxTicksLimit:12,font:{size:10}}}, y:{grid:{color:'#F0F4F8'}}} });
+}
+
+/* ─── REGION ─────────────────────────────────────────────────────────────── */
+function buildRegion() {
+  const byRegion = {};
+  VALID_REGIONS.forEach(r => { byRegion[r] = { MD:0, OOW:0, NTF:0, Total:0 }; });
+  let grandTotal = 0;
+  FILTERED.forEach(row => {
+    const r = normaliseRegion(row.Region);
+    const s = (row.Status||row['Part Status(L4)']||'').toString().trim().toUpperCase();
+    if (!byRegion[r] || !['MD','OOW','NTF'].includes(s)) return;
+    byRegion[r][s]++; byRegion[r].Total++; grandTotal++;
+  });
+
+  const regions = VALID_REGIONS.filter(r => byRegion[r].Total > 0);
+
+  // Stacked bar
+  makeChart('chart-region-stacked','bar',{
+    labels: regions,
+    datasets:[
+      { label:'MD',  data: regions.map(r=>byRegion[r].MD),  backgroundColor:'#C00000' },
+      { label:'OOW', data: regions.map(r=>byRegion[r].OOW), backgroundColor:'#E97132' },
+      { label:'NTF', data: regions.map(r=>byRegion[r].NTF), backgroundColor:'#375623' },
+    ]
+  },{ indexAxis:'y', scales:{x:{stacked:true,grid:{display:false}},y:{stacked:true,grid:{display:false}}}, plugins:{legend:{position:'top'}} });
+
+  // 100% stacked
+  makeChart('chart-region-pct','bar',{
+    labels: regions,
+    datasets:[
+      { label:'MD',  data: regions.map(r=>byRegion[r].Total?+(byRegion[r].MD/byRegion[r].Total*100).toFixed(1):0),  backgroundColor:'#C00000' },
+      { label:'OOW', data: regions.map(r=>byRegion[r].Total?+(byRegion[r].OOW/byRegion[r].Total*100).toFixed(1):0), backgroundColor:'#E97132' },
+      { label:'NTF', data: regions.map(r=>byRegion[r].Total?+(byRegion[r].NTF/byRegion[r].Total*100).toFixed(1):0), backgroundColor:'#375623' },
+    ]
+  },{ indexAxis:'y', scales:{x:{stacked:true,grid:{display:false},max:100,ticks:{callback:v=>v+'%'}},y:{stacked:true,grid:{display:false}}}, plugins:{legend:{position:'top'}} });
+
+  // Table
+  const tbody = document.getElementById('tbody-region');
+  tbody.innerHTML = '';
+  regions.sort((a,b)=>byRegion[b].Total-byRegion[a].Total).forEach(r => {
+    const d = byRegion[r];
+    const mdRate = d.Total ? (d.MD/d.Total*100).toFixed(1)+'%' : '—';
+    const share  = grandTotal ? (d.Total/grandTotal*100).toFixed(1)+'%' : '—';
+    const barPct = grandTotal ? (d.Total/grandTotal*100) : 0;
+    tbody.innerHTML += `<tr>
+      <td><strong>${r}</strong></td>
+      <td><span class="badge md">${d.MD.toLocaleString()}</span></td>
+      <td><span class="badge oow">${d.OOW.toLocaleString()}</span></td>
+      <td><span class="badge ntf">${d.NTF.toLocaleString()}</span></td>
+      <td><strong>${d.Total.toLocaleString()}</strong></td>
+      <td>${mdRate}</td>
+      <td><div class="bar-inline"><div class="bar-bg"><div class="bar-fill" style="width:${barPct}%"></div></div><span style="font-size:11px;white-space:nowrap">${share}</span></div></td>
+    </tr>`;
+  });
+}
+
+/* ─── FAULTS ─────────────────────────────────────────────────────────────── */
+function buildFaults() {
+  const faultMap = {};
+  FILTERED.forEach(row => {
+    const f = (row.Fault||row['Fault Analysis(L4)']||'').toString().trim();
+    const s = (row.Status||row['Part Status(L4)']||'').toString().trim().toUpperCase();
+    if (!f || f === 'NTF') return;
+    if (!faultMap[f]) faultMap[f] = { MD:0, OOW:0, NTF:0, Total:0 };
+    const key = ['MD','OOW','NTF'].includes(s) ? s : 'NTF';
+    faultMap[f][key]++; faultMap[f].Total++;
+  });
+
+  const sorted = Object.entries(faultMap).sort((a,b)=>b[1].Total-a[1].Total).slice(0,15);
+  const top10  = sorted.slice(0,10);
+
+  makeChart('chart-faults-bar','bar',{
+    labels: top10.map(([f])=>f.length>30?f.slice(0,28)+'…':f),
+    datasets:[{ data: top10.map(([,d])=>d.Total), backgroundColor:'#1F4E79', borderRadius:4 }]
+  },{ indexAxis:'y', plugins:{legend:{display:false}}, scales:{x:{grid:{display:false}},y:{grid:{display:false}}} });
+
+  makeChart('chart-fault-status','bar',{
+    labels: top10.map(([f])=>f.length>20?f.slice(0,18)+'…':f),
+    datasets:[
+      { label:'MD',  data: top10.map(([,d])=>d.MD),  backgroundColor:'#C00000' },
+      { label:'OOW', data: top10.map(([,d])=>d.OOW), backgroundColor:'#E97132' },
+      { label:'NTF', data: top10.map(([,d])=>d.NTF), backgroundColor:'#375623' },
+    ]
+  },{ indexAxis:'y', scales:{x:{stacked:true,grid:{display:false}},y:{stacked:true,grid:{display:false}}}, plugins:{legend:{position:'top'}} });
+
+  makeChart('chart-fault-mdrate','bar',{
+    labels: top10.map(([f])=>f.length>20?f.slice(0,18)+'…':f),
+    datasets:[{ label:'MD Rate %', data: top10.map(([,d])=>d.Total?(d.MD/d.Total*100).toFixed(1):0), backgroundColor:'#C00000', borderRadius:4 }]
+  },{ indexAxis:'y', plugins:{legend:{display:false}}, scales:{x:{max:100,grid:{display:false},ticks:{callback:v=>v+'%'}},y:{grid:{display:false}}} });
+
+  const grandTotal = sorted.reduce((s,[,d])=>s+d.Total,0);
+  const tbody = document.getElementById('tbody-faults');
+  tbody.innerHTML = '';
+  sorted.forEach(([f, d], idx) => {
+    const mdRate = d.Total ? (d.MD/d.Total*100).toFixed(1)+'%' : '—';
+    const barPct = grandTotal ? (d.Total/grandTotal*100) : 0;
+    tbody.innerHTML += `<tr>
+      <td style="text-align:center;font-weight:700;color:var(--muted)">${idx+1}</td>
+      <td><strong>${f}</strong></td>
+      <td>${d.Total.toLocaleString()}</td>
+      <td><span class="badge md">${d.MD.toLocaleString()}</span></td>
+      <td><span class="badge oow">${d.OOW.toLocaleString()}</span></td>
+      <td><span class="badge ntf">${d.NTF.toLocaleString()}</span></td>
+      <td>${mdRate}</td>
+      <td><div class="bar-inline"><div class="bar-bg"><div class="bar-fill" style="width:${Math.min(barPct*3,100)}%"></div></div></div></td>
+    </tr>`;
+  });
+}
+
+/* ─── PRODUCTS ────────────────────────────────────────────────────────────── */
+function buildProducts() {
+  const productMap = {};
+  const productFaults = {};
+  FILTERED.forEach(row => {
+    const p = (row.Product||'').toString().trim();
+    const s = (row.Status||row['Part Status(L4)']||'').toString().trim().toUpperCase();
+    const f = (row.Fault||row['Fault Analysis(L4)']||'').toString().trim();
+    if (!p) return;
+    if (!productMap[p]) productMap[p] = { MD:0, OOW:0, NTF:0, Total:0 };
+    if (!productFaults[p]) productFaults[p] = {};
+    const key = ['MD','OOW','NTF'].includes(s) ? s : 'NTF';
+    productMap[p][key]++; productMap[p].Total++;
+    if (f) productFaults[p][f] = (productFaults[p][f]||0)+1;
+  });
+
+  const sorted = Object.entries(productMap).sort((a,b)=>b[1].Total-a[1].Total).slice(0,15);
+
+  makeChart('chart-product-bar','bar',{
+    labels: sorted.map(([p])=>p),
+    datasets:[{ data: sorted.map(([,d])=>d.Total), backgroundColor:'#1F4E79', borderRadius:4 }]
+  },{ indexAxis:'y', plugins:{legend:{display:false}}, scales:{x:{grid:{display:false}},y:{grid:{display:false}}} });
+
+  makeChart('chart-product-mdrate','bar',{
+    labels: sorted.map(([p])=>p),
+    datasets:[{ data: sorted.map(([,d])=>d.Total?(d.MD/d.Total*100).toFixed(1):0), backgroundColor:'#C00000', borderRadius:4 }]
+  },{ indexAxis:'y', plugins:{legend:{display:false}}, scales:{x:{max:100,grid:{display:false},ticks:{callback:v=>v+'%'}},y:{grid:{display:false}}} });
+
+  const tbody = document.getElementById('tbody-products');
+  tbody.innerHTML = '';
+  sorted.forEach(([p, d], idx) => {
+    const topFault = Object.entries(productFaults[p]||{}).sort((a,b)=>b[1]-a[1])[0];
+    tbody.innerHTML += `<tr>
+      <td style="text-align:center;font-weight:700;color:var(--muted)">${idx+1}</td>
+      <td><strong>${p}</strong></td>
+      <td>${d.Total.toLocaleString()}</td>
+      <td><span class="badge md">${d.MD.toLocaleString()}</span></td>
+      <td><span class="badge oow">${d.OOW.toLocaleString()}</span></td>
+      <td><span class="badge ntf">${d.NTF.toLocaleString()}</span></td>
+      <td>${d.Total?(d.MD/d.Total*100).toFixed(1)+'%':'—'}</td>
+      <td style="font-size:11px;color:var(--muted)">${topFault?topFault[0]:'—'}</td>
+    </tr>`;
+  });
+}
+
+/* ─── TRENDS ─────────────────────────────────────────────────────────────── */
+function buildTrends() {
+  const monthly = getMonthlyTrend();
+  const labels  = monthly.map(m => m.label);
+
+  makeChart('chart-trend-stacked','bar',{
+    labels,
+    datasets:[
+      { label:'MD',  data: monthly.map(m=>m.MD),  backgroundColor:'#C00000' },
+      { label:'OOW', data: monthly.map(m=>m.OOW), backgroundColor:'#E97132' },
+      { label:'NTF', data: monthly.map(m=>m.NTF), backgroundColor:'#375623' },
+    ]
+  },{ scales:{x:{stacked:true,grid:{display:false},ticks:{maxTicksLimit:14,font:{size:10}}},y:{stacked:true,grid:{color:'#F0F4F8'}}}, plugins:{legend:{position:'top'}} });
+
+  makeChart('chart-trend-md','line',{
+    labels,
+    datasets:[{ label:'MD Cases', data: monthly.map(m=>m.MD), borderColor:'#C00000', backgroundColor:'rgba(192,0,0,.08)', fill:true, tension:.35, pointRadius:2 }]
+  },{ plugins:{legend:{display:false}}, scales:{x:{grid:{display:false},ticks:{maxTicksLimit:12,font:{size:10}}},y:{grid:{color:'#F0F4F8'}}} });
+
+  makeChart('chart-trend-mdpct','line',{
+    labels,
+    datasets:[{ label:'MD Rate %', data: monthly.map(m=>m.total?(m.MD/m.total*100).toFixed(1):0), borderColor:'#7030A0', backgroundColor:'rgba(112,48,160,.08)', fill:true, tension:.35, pointRadius:2 }]
+  },{ plugins:{legend:{display:false}}, scales:{x:{grid:{display:false},ticks:{maxTicksLimit:12,font:{size:10}}},y:{grid:{color:'#F0F4F8'},ticks:{callback:v=>v+'%'}}} });
+}
+
+/* ─── MONTHLY TREND HELPER ──────────────────────────────────────────────── */
+function getMonthlyTrend() {
+  const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const buckets = {};
+  FILTERED.forEach(row => {
+    let yr, mo;
+    if (row.Timestamp) {
+      const d = new Date(row.Timestamp);
+      yr = d.getFullYear(); mo = d.getMonth();
+    } else if (row.Year && row.Month) {
+      yr = +row.Year; mo = +row.Month - 1;
+    } else return;
+    if (isNaN(yr) || isNaN(mo)) return;
+    const key = `${yr}-${String(mo+1).padStart(2,'0')}`;
+    if (!buckets[key]) buckets[key] = { label: MONTHS[mo]+' '+yr, MD:0, OOW:0, NTF:0, total:0 };
+    const s = (row.Status||row['Part Status(L4)']||'').toString().trim().toUpperCase();
+    if (s==='MD') { buckets[key].MD++; }
+    else if (s==='OOW') { buckets[key].OOW++; }
+    else { buckets[key].NTF++; }
+    buckets[key].total++;
+  });
+  return Object.keys(buckets).sort().map(k => buckets[k]);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   CHART FACTORY
+═══════════════════════════════════════════════════════════════════════════ */
+function makeChart(id, type, data, options) {
+  if (CHARTS[id]) { CHARTS[id].destroy(); }
+  const ctx = document.getElementById(id);
+  if (!ctx) return;
+  CHARTS[id] = new Chart(ctx, {
+    type, data,
+    options: {
+      responsive: true,
+      maintainAspectRatio: true,
+      animation: { duration: 400 },
+      ...options,
+      plugins: {
+        ...options?.plugins,
+        tooltip: {
+          callbacks: {
+            label: ctx => {
+              const v = ctx.parsed.y ?? ctx.parsed.x ?? ctx.raw;
+              return ' ' + (typeof v === 'number' ? v.toLocaleString() : v);
+            }
+          }
+        }
+      }
+    }
+  });
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   TABLE SEARCH
+═══════════════════════════════════════════════════════════════════════════ */
+function filterTable(id, query) {
+  const q = query.toLowerCase();
+  document.querySelectorAll('#' + id + ' tbody tr').forEach(tr => {
+    tr.style.display = tr.textContent.toLowerCase().includes(q) ? '' : 'none';
+  });
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   UI HELPERS
+═══════════════════════════════════════════════════════════════════════════ */
+function showLoading(msg) {
+  const o = document.getElementById('loading-overlay');
+  document.getElementById('loading-msg').textContent = msg || 'Loading…';
+  o.classList.add('show');
+}
+function hideLoading() { document.getElementById('loading-overlay').classList.remove('show'); }
+function setText(id, v) { const el = document.getElementById(id); if(el) el.textContent = v; }
+function setStatus(msg, color='') {
+  const el = document.getElementById('conn-status');
+  if (el) { el.textContent = msg; el.style.color = color === 'green' ? '#166534' : 'var(--red)'; }
+}
+function setConnBadge(live, label) {
+  document.getElementById('conn-dot').className  = 'dot' + (live ? ' live' : '');
+  document.getElementById('conn-label').textContent = label || (live ? 'Connected' : 'Demo mode');
+}
+
+/* localStorage helpers */
+function ls(k)        { try { return localStorage.getItem('l4dash_'+k); } catch(e){return null;} }
+function lsSet(k, v)  { try { localStorage.setItem('l4dash_'+k, v); }    catch(e){} }
+function lsDel(k)     { try { localStorage.removeItem('l4dash_'+k); }    catch(e){} }
+
+/* Bootstrap demo immediately */
+showLoading('Loading demo data…');
+setTimeout(() => { useDemoData(); }, 200);
+</script>
+</body>
+</html>
